@@ -1,0 +1,42 @@
+name: macOS runner smoke test
+run-name: Check ${{ inputs.runner }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: Where should the job run?
+        type: choice
+        required: true
+        default: mac-mini
+        options:
+          - mac-mini
+          - macos-latest
+
+permissions: {}
+
+jobs:
+  verify:
+    runs-on: ${{ inputs.runner == 'mac-mini' && 'mac-mini' || 'macos-latest' }}
+    timeout-minutes: 10
+    steps:
+      - name: Verify runner and toolchain
+        shell: bash
+        env:
+          EXPECTED: ${{ inputs.runner == 'mac-mini' && 'self-hosted' || 'github-hosted' }}
+          ACTUAL: ${{ runner.environment }}
+        run: |
+          set -euo pipefail
+          echo "Runner environment: $ACTUAL"
+          test "$ACTUAL" = "$EXPECTED"
+          sw_vers
+          uname -m
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          python3 --version
+          node --version
+          work=$(mktemp -d "$RUNNER_TEMP/swift-test.XXXXXXXX")
+          trap 'rm -rf -- "$work"' EXIT
+          echo 'print("Swift OK")' > "$work/main.swift"
+          xcrun swiftc "$work/main.swift" -o "$work/check"
+          "$work/check"
